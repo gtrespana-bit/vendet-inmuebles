@@ -1,6 +1,7 @@
 import createMiddleware from 'next-intl/middleware'
 import { routing } from './i18n/routing'
 import { CIUDADES_SEO } from './lib/ubicaciones-seo'
+import { SITE_URL } from './lib/seo-metadata'
 import { NextResponse, type NextRequest } from 'next/server'
 
 // REMOVED: Supabase auth middleware was causing Edge Runtime errors
@@ -85,6 +86,27 @@ export default async function middleware(request: NextRequest) {
 
   // 4. Apply next-intl routing only (no Supabase blocking)
   const intlResponse = nextIntlMiddleware(request)
+
+  // 4b. Cabeceras Link hreflang coherentes con el HTML y con `sitemap.xml`.
+  // next-intl emite `hreflang="es"` / `hreflang="en"` (sin región) y con barra
+  // final en la raíz, mientras que `buildPageAlternates()` emite `es-VE` /
+  // `en-US` / `x-default` y canónicas sin barra final. Google exige que las
+  // anotaciones hreflang coincidan en todos los canales; con las dos versiones
+  // conviviendo, descartaba las anotaciones por contradictorias. Esta cabecera
+  // sobrescribe la de next-intl con exactamente los mismos valores del HTML.
+  const isEnPath = request.nextUrl.pathname === '/en' || request.nextUrl.pathname.startsWith('/en/')
+  const isEsPath = request.nextUrl.pathname === '/es' || request.nextUrl.pathname.startsWith('/es/')
+  const cleanPath = isEnPath || isEsPath ? request.nextUrl.pathname.slice(3) || '/' : request.nextUrl.pathname
+  const esUrl = `${SITE_URL}${cleanPath === '/' ? '' : cleanPath}`
+  const enUrl = `${SITE_URL}/en${cleanPath === '/' ? '' : cleanPath}`
+  intlResponse.headers.set(
+    'Link',
+    [
+      `<${esUrl}>; rel="alternate"; hreflang="es-VE"`,
+      `<${enUrl}>; rel="alternate"; hreflang="en-US"`,
+      `<${esUrl}>; rel="alternate"; hreflang="x-default"`,
+    ].join(', ')
+  )
 
   return intlResponse
 }
