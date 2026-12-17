@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Viewport } from 'next'
 import { getLocale } from 'next-intl/server'
 import {
   GA4_MEASUREMENT_ID,
@@ -7,12 +7,10 @@ import {
   isValidGaMeasurementId,
 } from '@/lib/ga4'
 
-export const metadata: Metadata = {
-  robots: {
-    index: false,
-    follow: false,
-  },
-}
+// Sin `robots` en la raíz: la política de indexación la decide cada página.
+// El layout `[locale]` declara `index, follow` y las rutas privadas (admin,
+// pagos, auth…) la anulan con NOINDEX_ROBOTS. Un `noindex` aquí era una mina
+// SEO: cualquier ruta servida fuera de `[locale]` habría salido noindexada.
 
 export default async function RootLayout({
   children,
